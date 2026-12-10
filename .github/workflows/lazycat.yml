@@ -1,0 +1,29 @@
+name: LazyCat LPK
+
+on:
+  # 不要用 push 触发：push 只会按现有 manifest 打包，不会跑镜像检查与懒猫复制，
+  # 发出去的包会继续指向 ghcr.io。只有 schedule / workflow_dispatch 才会走
+  # check 流程完成镜像搬运。
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 2'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: lazycat-publish-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  lazycat:
+    uses: ca-x/lazycat-github-action/.github/workflows/lazycat.yml@v1
+    with:
+      operation: auto
+      config: .github/lazycat-action.yml
+      versioned-release-asset: true
+    secrets:
+      LZC_API_TOKEN: ${{ secrets.LZC_API_TOKEN }}
+      APPSTORE_URL: ${{ secrets.APPSTORE_URL }}
+      APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}

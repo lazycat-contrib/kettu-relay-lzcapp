@@ -1,0 +1,107 @@
+application:
+  subdomain: kettu-relay
+  multi_instance: false
+  # 中继要能被 Kettu 桌面端和浏览器直接访问，这些请求不会带懒猫登录态，
+  # 因此整站不套懒猫账号密码鉴权；中继自己的访问密钥就是唯一的口令。
+  public_path: [/]
+  upstreams:
+    - location: /
+      backend: http://relay:8798/
+      # 主机与设备之间是 WebSocket 长连接，网关转发后需要修正头的大小写
+      fix_websocket_header: true
+  injects:
+    # 网页客户端要等中继从 GitHub 下载完才有；下载好之前 / 是 404，
+    # 这段时间把用户送到访问链接页，而不是一句 “no web client yet”。
+    - id: root-redirect-to-link
+      "on": response
+      auth_required: false
+      when:
+        - /
+      do: |
+        if (ctx.status === 404) {
+          ctx.response.send(302, "", { location: "/link" });
+        }
+    # 访问链接页：显示访问密钥和可直接粘贴到 Kettu 的完整链接。
+    # 密钥在部署时由模板算出，直接写进这个脚本里。
+    - id: access-link-page
+      "on": request
+      # 中继的访问密钥在这里公开显示：本应用只存在于懒猫客户端建立的网络内，
+      # 而拿到密钥只是能往这台中继注册一台主机，用途受限于本人的网络。
+      auth_required: false
+      when:
+        - /link
+        - /link/*
+      do: |
+        var key = "krk_{{ sha256sum (printf "%s%s" .U.access_seed (stable_secret "kettu-relay-access-key")) | trunc 42 }}A";
+        var link = "https://" + ctx.request.host + "#key=" + key;
+        var html = [
+          '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
+          '<meta name="viewport" content="width=device-width,initial-scale=1">',
+          '<title>Kettu Relay</title><style>',
+          'body{margin:0;padding:40px 20px;background:#0b0d10;color:#e6e8eb;',
+          'font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}',
+          'main{max-width:680px;margin:0 auto}',
+          'h1{font-size:22px;margin:0 0 6px}',
+          '.sub{color:#98a2b3;margin:0 0 26px}',
+          '.label{color:#98a2b3;font-size:13px;margin:22px 0 8px}',
+          'pre{margin:0;padding:14px 16px;background:#14181d;border:1px solid #232a33;',
+          'border-radius:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;',
+          'white-space:pre-wrap;word-break:break-all;user-select:all;color:#e6e8eb}',
+          'button{margin-top:10px;padding:9px 16px;border-radius:9px;border:1px solid #2f3944;',
+          'background:#1b2129;color:#e6e8eb;font-size:14px;cursor:pointer}',
+          'button:active{transform:scale(.97)}',
+          '.note{color:#8b95a1;font-size:13px;margin:22px 0 0}',
+          '</style></head><body><main>',
+          '<h1>Kettu Relay</h1>',
+          '<p class="sub">把下面的完整链接粘贴到 Kettu 的「使用自己的中继」。<br>',
+          'Paste the full link into Kettu under "Use your own relay".</p>',
+          '<div class="label">完整链接 / Full link</div>',
+          '<pre id="link">' + link + '</pre>',
+          '<button id="linkb" onclick="copyit(\'link\')">复制 / Copy</button>',
+          '<div class="label">访问密钥 / Access key</div>',
+          '<pre id="key">' + key + '</pre>',
+          '<button id="keyb" onclick="copyit(\'key\')">复制 / Copy</button>',
+          '<p class="note">拿到这个密钥的电脑就能注册到这台中继，请不要公开分享。<br>',
+          'Anyone holding this key can register a computer with this relay. Keep it private.</p>',
+          '<p class="note">本中继只在懒猫客户端建立的网络内可访问；网页客户端在应用启动后自动下载，',
+          '首次打开可能需要等一会儿。数据保存在应用数据目录，升级不会丢失。</p>',
+          '<script>function copyit(id){var t=document.getElementById(id).innerText;',
+          'var b=document.getElementById(id+"b");try{navigator.clipboard.writeText(t).then(function(){',
+          'b.textContent="已复制 / Copied";setTimeout(function(){b.textContent="复制 / Copy"},1600)})}',
+          'catch(e){b.textContent="请长按选择复制 / Select and copy"}}</script>',
+          '</main></body></html>'
+        ].join('');
+        ctx.response.send(200, html, {
+          content_type: "text/html; charset=utf-8",
+          headers: {
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex"
+          }
+        });
+  entries:
+    - id: web
+      title: "Web Client"
+      path: /
+    - id: link
+      title: "Access Link"
+      path: /link
+services:
+  relay:
+    # upstream: ghcr.io/kettuai/relay:0.1.6
+    image: ghcr.1ms.run/kettuai/relay:0.1.6
+    # 镜像是 FROM scratch，没有 shell，所以不能用 setup_script 改属主；
+    # run_as 让系统把 /lzcapp/var 按 65532 交给中继（中继也以该身份运行）。
+    run_as: "65532:65532"
+    environment:
+      - KETTU_RELAY_DATA=/data
+      - KETTU_RELAY_LISTEN=:8798
+      # 前面挂的是懒猫网关，它转发请求的来源地址不是回环地址，
+      # 只有全部信任才不会被中继拒绝；这个端口只存在于应用内部网络。
+      - KETTU_RELAY_TRUSTED_PROXIES=0.0.0.0/0,::/0
+      - KETTU_RELAY_URL=https://{{ .S.AppDomain }}
+      # 中继要求 krk_ + 43 位 base64url。种子来自部署参数，sha256 取 42 位十六进制
+      # 再补一个 A 结尾，保证结果一定是合法的 key；同一个实例重装也能复现。
+      - KETTU_RELAY_ACCESS_KEY=krk_{{ sha256sum (printf "%s%s" .U.access_seed (stable_secret "kettu-relay-access-key")) | trunc 42 }}A
+    binds:
+      - /lzcapp/var/relay:/data
+    mem_limit: 512m

@@ -1,0 +1,40 @@
+version: 1
+
+project:
+  root: .
+  build_config: lzc-build.yml
+  package_file: package.yml
+  output: dist/kettu-relay.lpk
+  target_arch: amd64
+
+update:
+  strategy: publish
+  allow_downgrade: false
+  version_source:
+    type: image
+    image: relay
+
+build:
+  run_buildscript: false
+
+images:
+  - id: relay
+    target: service
+    service: relay
+    source: ghcr.io/kettuai/relay
+    channel: stable
+    sort: semver
+    # 上游镜像 tag 是三段版本号（0.1.6），另有 0.1 这种两段别名和 latest
+    tag_regex: '^\d+\.\d+\.\d+$'
+    delivery:
+      # 走懒猫交付，由 Action 把镜像复制到懒猫镜像仓库并改写 manifest
+      mode: lazycat
+
+stores:
+  official:
+    enabled: false
+  private:
+    enabled: true
+    skip_if_version_exists: true
+    name: Kettu Relay
+    summary: 端到端加密的 Kettu 自建中继，自带网页客户端与主机发现

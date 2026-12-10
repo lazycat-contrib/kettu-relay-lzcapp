@@ -1,0 +1,13 @@
+params:
+  - id: access_seed
+    type: string
+    name: "Access Key Seed"
+    description: "Random seed the relay derives its access key from. Keep the generated value: changing it rotates the key and disconnects every computer already signed in. The actual key and link are shown on the app's Access Link page."
+    default_value: "$random(len=32)"
+    optional: false
+
+locales:
+  zh:
+    access_seed:
+      name: "访问密钥种子"
+      description: "中继用它派生访问密钥。请保留生成的随机值：修改会更换密钥，并断开已登录的电脑。实际密钥和链接请在应用内的「访问链接」页查看。"
