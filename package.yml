@@ -1,16 +1,14 @@
 package: community.lazycat.app.kettu-relay
-version: 0.1.6
+version: 0.1.8
 name: Kettu Relay
 description: "A self-hosted relay for Kettu's end-to-end encrypted channel, with its own web client, host discovery, bot webhook gateway and encrypted config sync."
 min_os_version: "1.6.0"
 homepage: https://github.com/KettuAI/relay
 author: KettuAI
 license: AGPL-3.0
-
 permissions:
   required:
     - net.internet
-
 locales:
   zh:
     name: "Kettu Relay"

@@ -87,8 +87,8 @@ application:
       path: /link
 services:
   relay:
-    # upstream: ghcr.io/kettuai/relay:0.1.6
-    image: registry.lazycat.cloud/czyt/kettuai/relay:9cf185666b0b7ceb
+    # upstream: ghcr.io/kettuai/relay:0.1.8
+    image: registry.lazycat.cloud/czyt/kettuai/relay:8676132cad2a53a0
     # 镜像是 FROM scratch，没有 shell，所以不能用 setup_script 改属主；
     # run_as 让系统把 /lzcapp/var 按 65532 交给中继（中继也以该身份运行）。
     run_as: "65532:65532"
